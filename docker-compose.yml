@@ -1,0 +1,356 @@
+version: '3.8'
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: oqs-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: oqs_db
+      MYSQL_USER: oqs_user
+      MYSQL_PASSWORD: oqs_password_dev
+      MYSQL_CHARSET: utf8mb4
+      MYSQL_COLLATION: utf8mb4_unicode_ci
+    ports:
+      - "13306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+    networks:
+      - oqs-network
+
+  # MongoDB Database
+  mongodb:
+    image: mongo:5.0
+    container_name: oqs-mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: oqs_user
+      MONGO_INITDB_ROOT_PASSWORD: oqs_password_dev
+      MONGO_INITDB_DATABASE: oqs_db
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      timeout: 20s
+      retries: 10
+    networks:
+      - oqs-network
+
+  # Redis Cache
+  redis:
+    image: redis:7.0
+    container_name: oqs-redis
+    ports:
+      - "16379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      timeout: 20s
+      retries: 10
+    networks:
+      - oqs-network
+
+  # RabbitMQ Message Queue
+  rabbitmq:
+    image: rabbitmq:3.11-management
+    container_name: oqs-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      timeout: 20s
+      retries: 10
+    networks:
+      - oqs-network
+
+  # User Service
+  user-service:
+    build:
+      context: .
+      dockerfile: apps/user-service/Dockerfile
+    container_name: oqs-user-service
+    environment:
+      NODE_ENV: development
+      USER_SERVICE_PORT: 3003
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: oqs_db
+      MYSQL_USER: oqs_user
+      MYSQL_PASSWORD: oqs_password_dev
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+    ports:
+      - "3003:3003"
+      - "50051:50051"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - oqs-network
+
+  # Questionnaire Service
+  questionnaire-service:
+    build:
+      context: .
+      dockerfile: apps/questionnaire-service/Dockerfile
+    container_name: oqs-questionnaire-service
+    environment:
+      NODE_ENV: development
+      QUESTIONNAIRE_SERVICE_PORT: 3001
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: oqs_db
+      MYSQL_USER: oqs_user
+      MYSQL_PASSWORD: oqs_password_dev
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+    ports:
+      - "3001:3001"
+      - "50052:50052"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - oqs-network
+
+  # Response Service
+  response-service:
+    build:
+      context: .
+      dockerfile: apps/response-service/Dockerfile
+    container_name: oqs-response-service
+    environment:
+      NODE_ENV: development
+      RESPONSE_SERVICE_PORT: 3002
+      MONGODB_URI: mongodb://oqs_user:oqs_password_dev@mongodb:27017/oqs_db?authSource=admin
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: oqs_db
+      MYSQL_USER: oqs_user
+      MYSQL_PASSWORD: oqs_password_dev
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+    ports:
+      - "3002:3002"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - oqs-network
+
+  # Analytics Service
+  analytics-service:
+    build:
+      context: .
+      dockerfile: apps/analytics-service/Dockerfile
+    container_name: oqs-analytics-service
+    environment:
+      NODE_ENV: development
+      ANALYTICS_SERVICE_PORT: 3004
+      MONGODB_URI: mongodb://oqs_user:oqs_password_dev@mongodb:27017/oqs_db?authSource=admin
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - "3004:3004"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - oqs-network
+
+  # Export Service
+  export-service:
+    build:
+      context: .
+      dockerfile: apps/export-service/Dockerfile
+    container_name: oqs-export-service
+    environment:
+      NODE_ENV: development
+      EXPORT_SERVICE_PORT: 3005
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: oqs_db
+      MYSQL_USER: oqs_user
+      MYSQL_PASSWORD: oqs_password_dev
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - "3005:3005"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - oqs-network
+
+  # File Service
+  file-service:
+    build:
+      context: .
+      dockerfile: apps/file-service/Dockerfile
+    container_name: oqs-file-service
+    environment:
+      NODE_ENV: development
+      FILE_SERVICE_PORT: 3006
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: oqs_db
+      MYSQL_USER: oqs_user
+      MYSQL_PASSWORD: oqs_password_dev
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - "3006:3006"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - oqs-network
+
+  # Notification Service
+  notification-service:
+    build:
+      context: .
+      dockerfile: apps/notification-service/Dockerfile
+    container_name: oqs-notification-service
+    environment:
+      NODE_ENV: development
+      NOTIFICATION_SERVICE_PORT: 3007
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: oqs_db
+      MYSQL_USER: oqs_user
+      MYSQL_PASSWORD: oqs_password_dev
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+    ports:
+      - "3007:3007"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - oqs-network
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: .
+      dockerfile: apps/api-gateway/Dockerfile
+    container_name: oqs-api-gateway
+    environment:
+      NODE_ENV: development
+      API_GATEWAY_PORT: 8000
+    ports:
+      - "8000:8000"
+    depends_on:
+      - user-service
+      - questionnaire-service
+      - response-service
+      - analytics-service
+      - export-service
+      - file-service
+      - notification-service
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - oqs-network
+
+  # Frontend
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+    container_name: oqs-frontend
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:80 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - oqs-network
+
+  # Nginx Reverse Proxy (Main Entry Point)
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    container_name: oqs-nginx
+    ports:
+      - "3080:3000"
+    depends_on:
+      frontend:
+        condition: service_healthy
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/health || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - oqs-network
+
+volumes:
+  mysql_data:
+  mongodb_data:
+  redis_data:
+  rabbitmq_data:
+
+networks:
+  oqs-network:
+    driver: bridge
+

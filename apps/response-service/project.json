@@ -1,0 +1,47 @@
+{
+  "name": "response-service",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/response-service/src",
+  "projectType": "application",
+  "targets": {
+    "build": {
+      "executor": "@nx/webpack:webpack",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "target": "node",
+        "compiler": "tsc",
+        "outputPath": "dist/apps/response-service",
+        "main": "apps/response-service/src/main.ts",
+        "tsConfig": "apps/response-service/tsconfig.app.json",
+        "assets": [],
+        "isolatedConfig": true,
+        "webpackConfig": "apps/response-service/webpack.config.js"
+      },
+      "configurations": {
+        "development": {},
+        "production": {
+          "optimization": true,
+          "extractLicenses": true,
+          "inspect": false
+        }
+      }
+    },
+    "serve": {
+      "executor": "@nx/js:node",
+      "defaultConfiguration": "development",
+      "options": {
+        "buildTarget": "response-service:build"
+      },
+      "configurations": {
+        "development": {
+          "buildTarget": "response-service:build:development"
+        },
+        "production": {
+          "buildTarget": "response-service:build:production"
+        }
+      }
+    }
+  },
+  "tags": []
+}

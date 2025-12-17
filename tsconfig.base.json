@@ -1,0 +1,39 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "rootDir": ".",
+    "sourceMap": true,
+    "declaration": false,
+    "downlevelIteration": true,
+    "outDir": "./dist/out-tsc",
+    "baseUrl": ".",
+    "paths": {
+      "@oqs/common": ["libs/common/src/index.ts"],
+      "@oqs/database": ["libs/database/src/index.ts"],
+      "@oqs/auth": ["libs/auth/src/index.ts"],
+      "@oqs/messaging": ["libs/messaging/src/index.ts"],
+      "@oqs/dto": ["libs/dto/src/index.ts"],
+      "@oqs/entities": ["libs/entities/src/index.ts"],
+      "@oqs/logger": ["libs/logger/src/index.ts"],
+      "@oqs/mock-data": ["libs/mock-data/src/index.ts"]
+    },
+    "typeRoots": ["./node_modules/@types"],
+    "lib": ["es2020", "dom"],
+    "types": ["jest", "node"],
+    "allowSyntheticDefaultImports": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "strict": false,
+    "strictNullChecks": false,
+    "strictPropertyInitialization": false,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "node"
+  },
+  "exclude": ["node_modules", "dist", "build"]
+}
+

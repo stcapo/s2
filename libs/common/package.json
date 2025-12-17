@@ -1,0 +1,12 @@
+{
+  "name": "@oqs/common",
+  "version": "1.0.0",
+  "description": "Common utilities, constants, and helpers for OQS",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "jest"
+  }
+}
+
